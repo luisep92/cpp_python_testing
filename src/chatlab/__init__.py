@@ -11,6 +11,7 @@ Public surface:
 """
 
 from ._chat import (
+    ChatClient,
     LineFramer,
     Message,
     Outbound,
@@ -34,6 +35,7 @@ __all__ = [
     "Outbound",
     "Target",
     "Session",
+    "ChatClient",
     "wire",
     "MockClient",
 ]

@@ -23,10 +23,13 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
+from typing import Callable, Optional
 
 import pytest
 
+import chatlab
 from chatlab.mock_client import MockClient
 
 SERVER_BIN = "chat-server"
@@ -140,3 +143,68 @@ def new_client(chat_server: ServerHandle):
 
     for c in clients:
         c.close()
+
+
+class Device:
+    """A real C++ chat client (the bound `chatlab.ChatClient`) driven from Python.
+
+    The on_message callback fires on the C++ receive thread, so the recorded
+    messages are guarded by a lock. This is the Mode-3 "device": real client
+    code, instantiated and observed entirely from the orchestrator.
+    """
+
+    def __init__(self, host: str, port: int) -> None:
+        self._client = chatlab.ChatClient()
+        self._lock = threading.Lock()
+        self.received: list = []
+        self._client.set_on_message(self._on_message)  # before connect()
+        self._client.connect(host, port)
+
+    def _on_message(self, msg) -> None:
+        with self._lock:
+            self.received.append(msg)
+
+    def messages(self, type: Optional[str] = None) -> list:
+        with self._lock:
+            msgs = list(self.received)
+        return [m for m in msgs if type is None or m.type == type]
+
+    def wait_for(self, predicate: Callable[[object], bool], timeout: float = 2.0):
+        """Poll the recorded messages until one matches, or timeout (returns None)."""
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            with self._lock:
+                hit = next((m for m in self.received if predicate(m)), None)
+            if hit is not None:
+                return hit
+            time.sleep(0.01)
+        return None
+
+    def send(self, text: str) -> None:
+        self._client.send_message(text)
+
+    def list_users(self) -> list:
+        return self._client.list_users()
+
+    def is_connected(self) -> bool:
+        return self._client.is_connected()
+
+    def disconnect(self) -> None:
+        self._client.disconnect()
+
+
+@pytest.fixture
+def bound_device(chat_server: ServerHandle):
+    """Factory: a connected Mode-3 Device backed by the real C++ ChatClient.
+    Every device is disconnected (clean thread join) at teardown."""
+    devices: list[Device] = []
+
+    def _make() -> Device:
+        d = Device(chat_server.host, chat_server.port)
+        devices.append(d)
+        return d
+
+    yield _make
+
+    for d in devices:
+        d.disconnect()

@@ -2,9 +2,6 @@
 
 ## Now
 
-- Phase 5: bound `ChatClient` device (connect/disconnect/is_connected/send_message/
-  list_users/on_message) with GIL handling + `chat-client` exe +
-  `tests/test_mode3_hybrid.py` (observer/injector/spoof).
 - Phase 6: `README.md` walkthrough of the three modes (article draft), GIL/ownership
   subsection, anti-pattern thesis, GitHub Actions Linux+macOS, generated stubs.
 
@@ -23,3 +20,8 @@
   with sentinel wait + daemon stdout drain + `os.killpg` teardown; `new_client`
   factory) + Mode 2 (6 tests green: broadcast-not-sender, ping->pong, malformed
   ->error, /who, split-frame reassembly).
+- Phase 5: bound `ChatClient` device (connect/disconnect/is_connected/
+  send_message/list_users/on_message) with full GIL choreography + cycle break;
+  `chat-client` exe; `Device`/`bound_device` fixture; Mode 3 (5 tests green:
+  callback delivery, ping reaction, malformed injection, user spoof, roster
+  join/leave). 21 tests total + ctest green, no nanobind leaks.

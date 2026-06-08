@@ -6,6 +6,7 @@
 // later phase; that is where the GIL handling lives. Nothing here touches a
 // socket, so none of these bindings need GIL care.
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,7 @@
 #include <nanobind/stl/string_view.h>
 #include <nanobind/stl/vector.h>
 
+#include "chat/client.hpp"
 #include "chat/protocol.hpp"
 #include "chat/room.hpp"
 #include "chat/session.hpp"
@@ -21,6 +23,27 @@
 namespace nb = nanobind;
 using namespace nb::literals;
 using namespace chat;
+
+namespace {
+
+// Owns a real C++ ChatClient and bridges its receive thread to a Python
+// callback. ALL the GIL choreography lives here; chat_core never sees Python.
+struct BoundClient {
+    chat::client::ChatClient inner;
+
+    ~BoundClient() {
+        // nanobind runs this destructor with the GIL HELD. The C++ receive
+        // thread may be blocked trying to ACQUIRE the GIL to call the Python
+        // handler, so joining it while holding the GIL would deadlock. Release
+        // the GIL across the stop+join; it is re-acquired when `rel` goes out of
+        // scope, BEFORE `inner` (which owns the Python callable) is destroyed —
+        // so that callable is released with the GIL held.
+        nb::gil_scoped_release rel;
+        inner.disconnect();
+    }
+};
+
+}  // namespace
 
 NB_MODULE(_chat, m) {
     m.doc() = "Bindings for the pure chat protocol/state layer (Mode 1).";
@@ -99,4 +122,51 @@ NB_MODULE(_chat, m) {
         .def("compose", &client::Session::compose, "text"_a)
         .def("on_line", &client::Session::onLine, "raw_line"_a)
         .def_prop_ro("roster", &client::Session::roster);
+
+    // ---- client::ChatClient — the bound "device" (Layer B) -----------------
+    // A real networked C++ client driven from Python, with a Python on_message
+    // listener invoked from the C++ receive thread. The GIL handling is the
+    // teaching payoff: blocking calls release the GIL, the handler re-acquires
+    // it, and ~BoundClient releases it across the join (see above).
+    nb::class_<BoundClient>(m, "ChatClient")
+        .def(nb::init<>())
+        .def(
+            "set_on_message",
+            [](BoundClient& c, nb::callable cb) {
+                // Set BEFORE connect(): the receive thread reads the handler
+                // unlocked for the life of the connection.
+                c.inner.setOnMessage([cb](const proto::Message& m) {
+                    nb::gil_scoped_acquire gil;  // foreign C++ thread -> Python
+                    cb(m);
+                });
+            },
+            "callback"_a)
+        .def(
+            "connect",
+            [](BoundClient& c, const std::string& host, std::uint16_t port) {
+                c.inner.connect(host, port);
+            },
+            "host"_a, "port"_a, nb::call_guard<nb::gil_scoped_release>())
+        .def("disconnect", [](BoundClient& c) {
+            {
+                nb::gil_scoped_release rel;  // release across the join: no deadlock
+                c.inner.disconnect();
+            }
+            // The receive thread is joined; now clear the handler with the GIL
+            // held. This releases the captured Python callable and BREAKS the
+            // reference cycle device -> ChatClient -> handler -> device's bound
+            // method -> device, which Python's GC cannot see through C++.
+            c.inner.setOnMessage(nullptr);
+        })
+        .def("is_connected",
+             [](BoundClient& c) { return c.inner.isConnected(); })
+        .def(
+            "send_message",
+            [](BoundClient& c, const std::string& text) {
+                c.inner.sendMessage(text);
+            },
+            "text"_a, nb::call_guard<nb::gil_scoped_release>())
+        .def(
+            "list_users", [](BoundClient& c) { return c.inner.listUsers(); },
+            nb::call_guard<nb::gil_scoped_release>());
 }

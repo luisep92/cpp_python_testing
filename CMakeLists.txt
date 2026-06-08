@@ -32,6 +32,7 @@ add_library(chat_core STATIC
   cpp/src/room.cpp
   cpp/src/session.cpp
   cpp/src/server.cpp
+  cpp/src/client.cpp
 )
 target_include_directories(chat_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/cpp/include)
 target_link_libraries(chat_core PUBLIC nlohmann_json::nlohmann_json Threads::Threads)
@@ -44,6 +45,9 @@ set_property(TARGET chat_core PROPERTY POSITION_INDEPENDENT_CODE ON)
 # ---------------------------------------------------------------------------
 add_executable(chat-server cpp/apps/server_main.cpp)
 target_link_libraries(chat-server PRIVATE chat_core)
+
+add_executable(chat-client cpp/apps/client_main.cpp)
+target_link_libraries(chat-client PRIVATE chat_core)
 
 # ---------------------------------------------------------------------------
 # Python extension module via nanobind. Only built under scikit-build-core
@@ -60,7 +64,7 @@ if(SKBUILD)
   install(TARGETS _chat LIBRARY DESTINATION chatlab COMPONENT python)
   # Executables land in the venv's bin/ (SKBUILD_SCRIPTS_DIR) so the pytest
   # fixtures can launch them by name for Modes 2 & 3.
-  install(TARGETS chat-server RUNTIME DESTINATION ${SKBUILD_SCRIPTS_DIR}
+  install(TARGETS chat-server chat-client RUNTIME DESTINATION ${SKBUILD_SCRIPTS_DIR}
           COMPONENT apps)
 endif()
 

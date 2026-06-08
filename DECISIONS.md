@@ -81,6 +81,26 @@ as the decision it records.
   minimal; makes user-spoofing by the Mode-3 injector a deliberate, demonstrable
   fault-injection angle (trust-the-client model).
 
+### Bound ChatClient: GIL choreography + breaking the C++↔Python ref cycle
+
+- **Decision:** `chat_core` stays Python-free (`ChatClient` only holds a
+  `std::function`). All GIL handling lives in the binding's `BoundClient` wrapper:
+  blocking calls (`connect`/`send_message`/`list_users`) and the receive-thread
+  *join* release the GIL; the Python `on_message` handler re-acquires it; the
+  handler is set **before** `connect()` so the receive thread reads it lock-free;
+  and `disconnect()` clears the handler (under the GIL, after the join) to break
+  the reference cycle device → ChatClient → handler → device's bound method.
+- **Reason / failure modes this avoids:**
+  - Joining the receive thread while holding the GIL **deadlocks** (the thread is
+    blocked trying to acquire the GIL to call the handler) — so the wrapper
+    destructor and `disconnect()` release the GIL across the join.
+  - The C++ `std::function` holding a Python callable is **invisible to Python's
+    cyclic GC**, so the device never gets collected — nanobind reports leaked
+    `ChatClient`/`Message` instances at shutdown. Clearing the handler on
+    `disconnect()` breaks the cycle explicitly. (Great teaching artifact.)
+  - Destroying the captured `nb::callable` off-GIL corrupts refcounts — so we
+    never copy the handler on the receive thread, and clear it only with the GIL.
+
 ### Non-goals (explicit)
 
 - No wheels to PyPI → no nanobind `STABLE_ABI`.
