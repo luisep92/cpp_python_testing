@@ -18,8 +18,8 @@ test = ["pytest>=8", "pytest-timeout"]
 minimum-version = "build-system.requires"
 build-dir = "build/{wheel_tag}"          # persistent: required for editable.rebuild caching
 wheel.packages = ["src/chatlab"]
-build.targets = ["_chat"]                # exes added in later phases
-install.components = ["python"]          # "apps" component added in later phases
+build.targets = ["_chat", "chat-server"]   # chat-client added in Phase 5
+install.components = ["python", "apps"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

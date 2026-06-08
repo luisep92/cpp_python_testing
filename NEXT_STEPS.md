@@ -2,12 +2,6 @@
 
 ## Now
 
-- Phase 3: `ChatServer`/`TcpConnection` (thread-per-connection, mutex over the
-  Room) + `chat-server` exe that binds port 0 and prints `READY <port>`.
-  Milestone: the server starts, announces its port, accepts a raw connection.
-
-## Next
-
 - Phase 4: `MockClient` (stdlib socket; can send malformed JSON) + `conftest.py`
   fixtures (`free_port`, `chat_server` with daemon stdout drain + sentinel wait,
   `os.killpg` teardown) + `tests/test_mode2_mock_over_net.py`.
@@ -27,3 +21,6 @@
   `Session`) + ctest (35 checks green).
 - Phase 2: nanobind binding of the pure layer, `chatlab` package, `wire.py` codec,
   editable install, Mode 1 (10 tests green, incl. byte-for-byte encode guard).
+- Phase 3: `ChatServer`/`TcpConnection` I/O shell (thread-per-connection, one
+  mutex, sends outside the lock, `shared_from_this` keep-alive) + `chat-server`
+  exe (`READY <port>` sentinel, SIGPIPE-safe). Installed onto the venv PATH.
