@@ -2,8 +2,15 @@
 
 ## Now
 
-- Phase 6: `README.md` walkthrough of the three modes (article draft), GIL/ownership
-  subsection, anti-pattern thesis, GitHub Actions Linux+macOS, generated stubs.
+- Nothing in flight — the demo is feature-complete (all three modes green).
+
+## Possible follow-ups (not required)
+
+- Generate `.pyi` stubs via `nanobind_add_stub` for a fully typed public API.
+  Deferred: it needs the stub target wired into `build.targets`/install and adds
+  a build step that imports the freshly-built module; low value for a gitignored
+  artifact, so skipped to keep the editable build simple.
+- Expand the article draft (README) into the full luisep.dev post.
 
 ## Done
 
@@ -25,3 +32,5 @@
   `chat-client` exe; `Device`/`bound_device` fixture; Mode 3 (5 tests green:
   callback delivery, ping reaction, malformed injection, user spoof, roster
   join/leave). 21 tests total + ctest green, no nanobind leaks.
+- Phase 6: README walkthrough of the three modes (article draft) + GIL/cycle
+  subsection, LICENSE (MIT), GitHub Actions CI (Linux + macOS, py3.10/3.12).
