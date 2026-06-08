@@ -1,0 +1,63 @@
+# Decisions log
+
+Each entry: decision, alternatives considered, reason. Updated in the same commit
+as the decision it records.
+
+## 2026-06-08 — Initial architecture decisions
+
+### Binding library: nanobind (over pybind11)
+- **Decision:** nanobind 2.x for the C++↔Python bindings.
+- **Alternatives:** pybind11 3.0 (the established standard, more examples).
+- **Reason:** same author as pybind11; its C++17 floor matches our constraint
+  exactly; ~4x faster compiles, ~5x smaller binaries, ~10x lower call overhead;
+  the binding surface is small and self-authored (nanobind's niche). We ship no
+  wheels, so the stable-ABI caveat (needs 3.12+) is irrelevant. The stricter
+  GIL/ownership model becomes a deliberate teaching subsection. We'd only prefer
+  pybind11 for a header-only no-CMake build or to wrap fighting third-party C++ —
+  neither applies.
+
+### Wire protocol: NDJSON (over length-prefix framing)
+- **Decision:** one compact UTF-8 JSON object per line, `\n`-terminated, no
+  pretty-print, compact separators.
+- **Alternatives:** length-prefixed binary framing.
+- **Reason:** humans and the Python mock can trivially produce and inspect lines,
+  and `LineFramer` is a few lines to replicate. Compact separators are mandatory
+  so the C++ `encode()` and the Python mock builder agree byte-for-byte (guarded
+  by a Mode-1 test). Length headers are unjustified plumbing for a localhost demo.
+
+### JSON: nlohmann/json with non-throwing parse
+- **Decision:** nlohmann/json (header-only via FetchContent); decode via
+  `json::parse(line, nullptr, false)` + `is_discarded()`.
+- **Reason:** single-header, ergonomic ADL (de)serialization; the non-throwing
+  path turns malformed input into an `error` Outbound instead of an exception
+  escaping a per-connection thread (which would crash the server).
+
+### Build: scikit-build-core + CMake + Ninja, one tree, shared static lib
+- **Decision:** a single CMake tree builds `chat_core` (STATIC, PIC on), the two
+  executables, and the `_chat` Python module, all linking the same `chat_core`.
+- **Reason:** all three test modes exercise the same code — the teaching payoff.
+  Separate builds would let the artifacts drift. PIC is mandatory to link the
+  static lib into the `.so` (the trap that only errors on the module target).
+
+### Threading: thread-per-connection + one mutex over a single global room
+- **Decision:** one `std::thread` per connection; a single mutex guards the `Room`.
+- **Alternatives:** poll/select/epoll event loop.
+- **Reason:** clearest teaching code at localhost scale. epoll is named as the
+  scaling path, not built now.
+
+### Broadcast semantics: to everyone except the sender
+- **Decision:** a chat message is broadcast to all other clients, not echoed back
+  to the sender. Tests assert this explicitly.
+- **Reason:** typical chat behavior; makes the Mode 2/3 assertions unambiguous.
+
+### Identity model: server-assigned provisional nick, `/name` to change
+- **Decision:** on connect the server assigns `guest-N`; `/name <nick>` overrides;
+  `/who` lists the roster. Clients do not assert their own identity on each msg —
+  the server stamps `from`. Roster is `Room` state.
+- **Reason:** gives the roster something real to show; keeps the message schema
+  minimal; makes user-spoofing by the Mode-3 injector a deliberate, demonstrable
+  fault-injection angle (trust-the-client model).
+
+### Non-goals (explicit)
+- No wheels to PyPI → no nanobind `STABLE_ABI`.
+- No TLS/auth/persistence; one global room; POSIX-only (Linux+macOS).
