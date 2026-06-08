@@ -101,6 +101,17 @@ as the decision it records.
   - Destroying the captured `nb::callable` off-GIL corrupts refcounts — so we
     never copy the handler on the receive thread, and clear it only with the GIL.
 
+### Orchestrator is a thin Python reporting layer over the real devices
+
+- **Decision:** the orchestration logic lives in `chatlab.harness.ChatHarness` —
+  it connects real C++ devices, records a timeline from their callbacks, and
+  renders a report (per-participant table + delivery matrix). `pytest` is just the
+  runner; `ServerProcess` (shared with the fixtures) manages the server subprocess.
+- **Reason:** makes the orchestration *visible* and assertable (tests check the
+  report, e.g. `delivery_of(text).recipients`) and runnable standalone
+  (`examples/run_scenario.py`). It drives the real clients over the real protocol —
+  reinforcing the thesis: no test-only control channel, no parallel protocol.
+
 ### Non-goals (explicit)
 
 - No wheels to PyPI → no nanobind `STABLE_ABI`.

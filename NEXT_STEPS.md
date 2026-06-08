@@ -34,3 +34,7 @@
   join/leave). 21 tests total + ctest green, no nanobind leaks.
 - Phase 6: README walkthrough of the three modes (article draft) + GIL/cycle
   subsection, LICENSE (MIT), GitHub Actions CI (Linux + macOS, py3.10/3.12).
+- Orchestrator: `ServerProcess` (server lifecycle, shared by fixtures + demo) and
+  `ChatHarness` — connects real C++ devices, records a timeline, renders a report
+  (per-participant table + delivery matrix). `examples/run_scenario.py` prints one;
+  Mode-3 orchestrated tests assert on the report. 23 tests green.

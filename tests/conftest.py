@@ -1,136 +1,38 @@
 """Shared pytest fixtures for the network-based modes (2 & 3).
 
-Two flakiness killers drive the design (see DECISIONS.md / the article):
-
-1. **No hard-coded ports.** ``chat-server`` binds port 0 and prints ``READY
-   <port>``; we read the port back from that sentinel. No port collisions, ever.
-2. **No ``time.sleep`` for readiness.** A daemon thread reads the server's stdout,
-   signals the port via a queue (which also *drains* stdout so the pipe buffer
-   never fills and deadlocks the child), and we wait on that signal with a timeout.
-
-Teardown signals the whole process *group* (``os.killpg`` after ``start_new_session``)
-and escalates to SIGKILL, so no orphaned server survives a test.
-
-The server fixture is **function-scoped** on purpose: the single global room
-keeps state across tests, so each test gets a fresh server.
+The chat-server subprocess lifecycle (port-0 + ``READY`` sentinel, daemon stdout
+drain, ``os.killpg`` teardown) lives in :class:`chatlab.server_process.ServerProcess`
+so the orchestrator and the tests share one implementation. The server fixture is
+**function-scoped** on purpose: the single global room keeps state across tests, so
+each test gets a fresh server.
 """
 
 from __future__ import annotations
 
-import os
-import queue
-import signal
-import subprocess
-import sys
 import threading
 import time
-from pathlib import Path
 from typing import Callable, Optional
 
 import pytest
 
 import chatlab
 from chatlab.mock_client import MockClient
-
-SERVER_BIN = "chat-server"
-READY_TIMEOUT = 10.0
-TERM_GRACE = 2.0
-
-
-def _find_server() -> str:
-    """Locate the chat-server executable: next to the venv's python (where the
-    editable build installs it), else on PATH, else in a plain build/ tree."""
-    beside_python = Path(sys.executable).parent / SERVER_BIN
-    if beside_python.exists():
-        return str(beside_python)
-
-    import shutil
-
-    on_path = shutil.which(SERVER_BIN)
-    if on_path:
-        return on_path
-
-    in_build = Path(__file__).resolve().parents[1] / "build" / SERVER_BIN
-    if in_build.exists():
-        return str(in_build)
-
-    raise RuntimeError(
-        f"{SERVER_BIN} not found. Build the project first "
-        f"(pip install -e . or cmake --build build)."
-    )
-
-
-def _pump(proc: subprocess.Popen, ready: "queue.Queue[int]") -> None:
-    """Read the server's stdout forever: signal the first READY line's port, and
-    keep reading afterwards so the OS pipe buffer never fills."""
-    signaled = False
-    assert proc.stdout is not None
-    for raw in proc.stdout:
-        if not signaled:
-            text = raw.decode(errors="replace").strip()
-            if text.startswith("READY "):
-                ready.put(int(text.split()[1]))
-                signaled = True
-
-
-def _terminate_group(proc: subprocess.Popen) -> None:
-    if proc.poll() is not None:
-        return
-    try:
-        pgid = os.getpgid(proc.pid)
-        os.killpg(pgid, signal.SIGTERM)
-    except ProcessLookupError:
-        return
-    try:
-        proc.wait(timeout=TERM_GRACE)
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(pgid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        proc.wait(timeout=TERM_GRACE)
-
-
-class ServerHandle:
-    def __init__(self, proc: subprocess.Popen, host: str, port: int) -> None:
-        self.proc = proc
-        self.host = host
-        self.port = port
-
-    @property
-    def address(self) -> tuple[str, int]:
-        return (self.host, self.port)
+from chatlab.server_process import ServerProcess
 
 
 @pytest.fixture
-def chat_server() -> ServerHandle:
-    exe = _find_server()
-    proc = subprocess.Popen(
-        [exe, "0"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        start_new_session=True,  # own process group -> clean group kill
-    )
-    ready: "queue.Queue[int]" = queue.Queue()
-    threading.Thread(target=_pump, args=(proc, ready), daemon=True).start()
-
+def chat_server() -> ServerProcess:
+    server = ServerProcess().start()
     try:
-        port = ready.get(timeout=READY_TIMEOUT)
-    except queue.Empty:
-        _terminate_group(proc)
-        raise RuntimeError("chat-server did not announce READY in time")
-
-    handle = ServerHandle(proc, "127.0.0.1", port)
-    try:
-        yield handle
+        yield server
     finally:
-        _terminate_group(proc)
+        server.stop()
 
 
 @pytest.fixture
-def new_client(chat_server: ServerHandle):
+def new_client(chat_server: ServerProcess):
     """Factory: connect a MockClient to the running server. Every client created
-    is closed at teardown. Use it for the Mode-2 driver and the Mode-3
+    is closed at teardown. Used for the Mode-2 driver and the Mode-3
     observer/injector alike."""
     clients: list[MockClient] = []
 
@@ -194,7 +96,7 @@ class Device:
 
 
 @pytest.fixture
-def bound_device(chat_server: ServerHandle):
+def bound_device(chat_server: ServerProcess):
     """Factory: a connected Mode-3 Device backed by the real C++ ChatClient.
     Every device is disconnected (clean thread join) at teardown."""
     devices: list[Device] = []

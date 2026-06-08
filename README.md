@@ -168,6 +168,36 @@ def test_injector_spoofs_user_and_clients_see_it(bound_device, new_client):
 - **Trade-off:** real threads calling into Python means GIL handling (below). Done
   wrong it deadlocks or corrupts refcounts; done right it's invisible.
 
+### The orchestrator: visible logic, not just asserts
+
+`pytest` is only the runner. The orchestration is its own layer: `ChatHarness`
+connects N real C++ devices, records a timeline from their callbacks, and renders
+a **report** — a per-participant table plus a who-received-what delivery matrix.
+Tests assert on the report (`report.delivery_of("hello").recipients`); you can also
+run it standalone:
+
+```bash
+python examples/run_scenario.py
+```
+
+```text
+Scenario report — 3 participants, 0.60s, 6 messages sent
+
+participant   sent  recv      chat  notice  roster    join   leave   error
+alice            3    11         1       2       6       2       0       0
+bob              2    10         2       2       5       1       0       0
+carol            1     9         3       2       4       0       0       0
+
+Chat delivery (who received each message):
+       alice  "hi everyone"  ->  bob, carol
+         bob  "hey alice"  ->  alice, carol
+       alice  "ping"  ->  bob, carol
+```
+
+Notice the delivery matrix proves the broadcast-not-to-sender rule at a glance, and
+the orchestration logic lives in plain Python driving the *real* clients — no
+test-only control channel anywhere.
+
 ---
 
 ## The interesting binding: a socket+thread-owning class with a Python callback
@@ -234,8 +264,9 @@ cpp/
   apps/                # chat-server / chat-client executables
   tests/               # ctest unit tests for the pure layer
 bindings/chat_bind.cpp # the ONLY nanobind file
-src/chatlab/           # Python package: re-exports _chat, wire codec, MockClient
+src/chatlab/           # _chat re-exports, wire codec, MockClient, ServerProcess, ChatHarness
 tests/                 # conftest fixtures + test_mode{1,2,3}_*.py
+examples/run_scenario.py  # standalone orchestrator demo (prints a report)
 ```
 
 ## Non-goals

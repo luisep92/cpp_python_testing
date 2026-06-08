@@ -24,6 +24,8 @@ from ._chat import (
 )
 from . import wire
 from .mock_client import MockClient
+from .server_process import ServerProcess
+from .harness import ChatHarness, Report
 
 __all__ = [
     "Message",
@@ -38,4 +40,7 @@ __all__ = [
     "ChatClient",
     "wire",
     "MockClient",
+    "ServerProcess",
+    "ChatHarness",
+    "Report",
 ]
