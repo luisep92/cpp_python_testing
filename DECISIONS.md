@@ -6,6 +6,7 @@ as the decision it records.
 ## 2026-06-08 — Initial architecture decisions
 
 ### Binding library: nanobind (over pybind11)
+
 - **Decision:** nanobind 2.x for the C++↔Python bindings.
 - **Alternatives:** pybind11 3.0 (the established standard, more examples).
 - **Reason:** same author as pybind11; its C++17 floor matches our constraint
@@ -17,6 +18,7 @@ as the decision it records.
   neither applies.
 
 ### Wire protocol: NDJSON (over length-prefix framing)
+
 - **Decision:** one compact UTF-8 JSON object per line, `\n`-terminated, no
   pretty-print, compact separators.
 - **Alternatives:** length-prefixed binary framing.
@@ -26,13 +28,31 @@ as the decision it records.
   by a Mode-1 test). Length headers are unjustified plumbing for a localhost demo.
 
 ### JSON: nlohmann/json with non-throwing parse
+
 - **Decision:** nlohmann/json (header-only via FetchContent); decode via
   `json::parse(line, nullptr, false)` + `is_discarded()`.
 - **Reason:** single-header, ergonomic ADL (de)serialization; the non-throwing
   path turns malformed input into an `error` Outbound instead of an exception
   escaping a per-connection thread (which would crash the server).
 
+### nlohmann/json fetched via release tarball, not git clone
+
+- **Decision:** `FetchContent` with `URL` pointing at the v3.11.3 release
+  `json.tar.xz` (~110 KB), hash-pinned with `URL_HASH SHA256=...`.
+- **Alternatives:** `GIT_REPOSITORY` + `GIT_TAG v3.11.3` (+ `GIT_SHALLOW`).
+- **Reason:** CMake clones a *tag* with `git clone --depth 1 --no-single-branch`,
+  which fetches the tip of *every* branch (~50 MB) — slow on every clean build and
+  in CI (observed: minutes). The curated tarball is tiny, fast and reproducible
+  via the SHA256. Discovered the hard way during Phase 2.
+
+### Python property name `sender` for the wire key `from`
+
+- **Decision:** the bound `Message` exposes the `from` field as `.sender`.
+- **Reason:** `from` is a reserved Python keyword. The serialized JSON still uses
+  `"from"`; only the Python attribute differs.
+
 ### Build: scikit-build-core + CMake + Ninja, one tree, shared static lib
+
 - **Decision:** a single CMake tree builds `chat_core` (STATIC, PIC on), the two
   executables, and the `_chat` Python module, all linking the same `chat_core`.
 - **Reason:** all three test modes exercise the same code — the teaching payoff.
@@ -40,17 +60,20 @@ as the decision it records.
   static lib into the `.so` (the trap that only errors on the module target).
 
 ### Threading: thread-per-connection + one mutex over a single global room
+
 - **Decision:** one `std::thread` per connection; a single mutex guards the `Room`.
 - **Alternatives:** poll/select/epoll event loop.
 - **Reason:** clearest teaching code at localhost scale. epoll is named as the
   scaling path, not built now.
 
 ### Broadcast semantics: to everyone except the sender
+
 - **Decision:** a chat message is broadcast to all other clients, not echoed back
   to the sender. Tests assert this explicitly.
 - **Reason:** typical chat behavior; makes the Mode 2/3 assertions unambiguous.
 
 ### Identity model: server-assigned provisional nick, `/name` to change
+
 - **Decision:** on connect the server assigns `guest-N`; `/name <nick>` overrides;
   `/who` lists the roster. Clients do not assert their own identity on each msg —
   the server stamps `from`. Roster is `Room` state.
@@ -59,5 +82,6 @@ as the decision it records.
   fault-injection angle (trust-the-client model).
 
 ### Non-goals (explicit)
+
 - No wheels to PyPI → no nanobind `STABLE_ABI`.
 - No TLS/auth/persistence; one global room; POSIX-only (Linux+macOS).

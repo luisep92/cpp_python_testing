@@ -1,0 +1,26 @@
+[build-system]
+requires = ["scikit-build-core>=0.10", "nanobind>=2.0"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "chatlab"
+version = "0.1.0"
+description = "Testing modes for hybrid C++/Python systems (chat + 3 modes)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = []  # the mock client is stdlib-only
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-timeout"]
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+build-dir = "build/{wheel_tag}"          # persistent: required for editable.rebuild caching
+wheel.packages = ["src/chatlab"]
+build.targets = ["_chat"]                # exes added in later phases
+install.components = ["python"]          # "apps" component added in later phases
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+timeout = 60                             # backstop so a hung socket never blocks forever

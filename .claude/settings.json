@@ -1,9 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(./build/test_protocol)",
-      "Bash(git add *)",
-      "Bash(git commit -q -m 'Phase 1: pure C++ core \\(Message/encode/tryParse/LineFramer/Room/Session\\) + ctest *)"
-    ]
-  }
-}
