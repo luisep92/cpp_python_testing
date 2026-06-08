@@ -174,7 +174,7 @@ def test_injector_spoofs_user_and_clients_see_it(bound_device, new_client):
 connects N real C++ devices, records a timeline from their callbacks, and renders
 a **report** — a per-participant table plus a who-received-what delivery matrix.
 Tests assert on the report (`report.delivery_of("hello").recipients`); you can also
-run it standalone:
+run it standalone, which prints the report and writes it to `reports/last_run.txt`:
 
 ```bash
 python examples/run_scenario.py

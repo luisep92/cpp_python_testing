@@ -24,7 +24,10 @@ def main() -> None:
             harness.send("alice", "ping")  # server reacts with a 'pong' to all
             harness.settle()
 
-            print(harness.report().render())
+            report = harness.report()
+            print(report.render())
+            path = report.save()  # writes reports/last_run.txt
+            print(f"\nReport saved to {path}")
 
 
 if __name__ == "__main__":

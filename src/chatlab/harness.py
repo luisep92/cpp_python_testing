@@ -12,9 +12,13 @@ from __future__ import annotations
 
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
 
 from ._chat import ChatClient  # the bound device
+
+DEFAULT_REPORT_PATH = "reports/last_run.txt"
 
 _REPORT_TYPES = ["chat", "notice", "roster", "join", "leave", "error"]
 
@@ -98,6 +102,15 @@ class Report:
             flag = "   [!] echoed to sender" if d.echoed_to_sender else ""
             lines.append(f"  {d.sender:>10}  \"{d.text}\"  ->  {recips}{flag}")
         return "\n".join(lines)
+
+    def save(self, path: str = DEFAULT_REPORT_PATH) -> Path:
+        """Write the rendered report (with a timestamp header) to `path`,
+        overwriting it. Returns the path. Creates parent directories as needed."""
+        p = Path(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
+        p.write_text(f"# chatlab scenario report — generated {stamp}\n\n{self.render()}\n")
+        return p
 
 
 class ChatHarness:
