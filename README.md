@@ -177,7 +177,7 @@ Tests assert on the report (`report.delivery_of("hello").recipients`); you can a
 run it standalone, which prints the report and writes it to `reports/last_run.txt`:
 
 ```bash
-python examples/run_scenario.py
+chatlab-scenario          # or: python -m chatlab
 ```
 
 ```text
@@ -230,6 +230,8 @@ an obstacle.
 ## Build & run
 
 ```bash
+python -m venv .venv && source .venv/bin/activate
+
 # one-time: build tooling for the editable, no-build-isolation install
 pip install nanobind scikit-build-core ninja pytest pytest-timeout
 
@@ -237,8 +239,8 @@ pip install nanobind scikit-build-core ninja pytest pytest-timeout
 # one CMake tree, and install editable (rebuilds C++ on import)
 pip install --no-build-isolation -Ceditable.rebuild=true -ve .
 
-pytest -q                               # all three modes
-pytest tests/test_mode1_bindings.py     # just one mode
+pytest -q                  # run all three modes
+chatlab-scenario           # run the orchestrator demo -> prints + saves a report
 ```
 
 The pure C++ layer also builds and tests on its own, with no Python at all:

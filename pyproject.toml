@@ -14,6 +14,9 @@ dependencies = []  # the mock client is stdlib-only
 [project.optional-dependencies]
 test = ["pytest>=8", "pytest-timeout"]
 
+[project.scripts]
+chatlab-scenario = "chatlab.scenario:main"
+
 [tool.scikit-build]
 minimum-version = "build-system.requires"
 build-dir = "build/{wheel_tag}"          # persistent: required for editable.rebuild caching
