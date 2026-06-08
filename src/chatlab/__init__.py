@@ -22,6 +22,7 @@ from ._chat import (
     try_parse,
 )
 from . import wire
+from .mock_client import MockClient
 
 __all__ = [
     "Message",
@@ -34,4 +35,5 @@ __all__ = [
     "Target",
     "Session",
     "wire",
+    "MockClient",
 ]

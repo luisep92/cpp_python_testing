@@ -2,12 +2,6 @@
 
 ## Now
 
-- Phase 4: `MockClient` (stdlib socket; can send malformed JSON) + `conftest.py`
-  fixtures (`free_port`, `chat_server` with daemon stdout drain + sentinel wait,
-  `os.killpg` teardown) + `tests/test_mode2_mock_over_net.py`.
-
-## Later (not now)
-
 - Phase 5: bound `ChatClient` device (connect/disconnect/is_connected/send_message/
   list_users/on_message) with GIL handling + `chat-client` exe +
   `tests/test_mode3_hybrid.py` (observer/injector/spoof).
@@ -24,3 +18,8 @@
 - Phase 3: `ChatServer`/`TcpConnection` I/O shell (thread-per-connection, one
   mutex, sends outside the lock, `shared_from_this` keep-alive) + `chat-server`
   exe (`READY <port>` sentinel, SIGPIPE-safe). Installed onto the venv PATH.
+- Phase 4: `MockClient` (stdlib socket; `send_raw` for malformed/partial frames;
+  bounded `recv_until_idle`) + `conftest.py` (`chat_server` subprocess fixture
+  with sentinel wait + daemon stdout drain + `os.killpg` teardown; `new_client`
+  factory) + Mode 2 (6 tests green: broadcast-not-sender, ping->pong, malformed
+  ->error, /who, split-frame reassembly).
